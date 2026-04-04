@@ -52,9 +52,15 @@ def _cache_path(name: str) -> Path:
 def _load_or_fetch(name: str, fetch_fn) -> pd.Series | pd.DataFrame:
     path = _cache_path(name)
     if path.exists():
-        return pd.read_parquet(path)
+        df = pd.read_parquet(path)
+        # Restore Series from single-column DataFrame
+        return df.squeeze() if df.shape[1] == 1 else df
     data = fetch_fn()
-    data.to_parquet(path)
+    # pd.Series.to_parquet doesn't exist in pandas < 2.1; always save as DataFrame
+    if isinstance(data, pd.Series):
+        data.to_frame().to_parquet(path)
+    else:
+        data.to_parquet(path)
     return data
 
 

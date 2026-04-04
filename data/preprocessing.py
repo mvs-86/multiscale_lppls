@@ -86,24 +86,28 @@ def align_gold_and_indicators(
     """
     Align weekly gold returns with LPPLS bubble indicators.
 
-    Applies a lag to the indicators (predictors must be known before
-    the forecast target) and intersects the date ranges.
+    CI dates (every 5 trading days from a daily series) don't match gold
+    weekly dates (W-FRI resampling) exactly, so we reindex with forward-fill
+    rather than an inner join.  The lag is then applied via .shift().
 
     Parameters
     ----------
     gold_returns : weekly gold log returns, DatetimeIndex
-    indicator_matrix : weekly DataFrame of LPPLS-CI predictors, DatetimeIndex
-    lag : number of periods to lag the predictors (default 1)
+    indicator_matrix : DataFrame of LPPLS-CI predictors (any DatetimeIndex)
+    lag : number of gold-return periods to lag the predictors (default 1)
 
     Returns
     -------
-    (y, X) : aligned series and DataFrame, same DatetimeIndex
+    (y, X) : aligned series and DataFrame, same DatetimeIndex, no NaNs
     """
-    X_lagged = indicator_matrix.shift(lag)
-    y, X = gold_returns.align(X_lagged, join="inner")
-    # Drop any rows with NaN
-    mask = y.notna() & X.notna().all(axis=1)
-    return y[mask], X[mask]
+    # Reindex CI to the gold weekly grid, forward-filling intra-week gaps.
+    # Fill remaining NaN with 0: a missing CI entry means no bubble signal
+    # was detected (0 fraction of qualified fits).
+    X_reindexed = indicator_matrix.reindex(gold_returns.index, method="ffill").fillna(0.0)
+    # Apply lag on the shared index
+    X_lagged = X_reindexed.shift(lag)
+    mask = gold_returns.notna() & X_lagged.notna().all(axis=1)
+    return gold_returns[mask], X_lagged[mask]
 
 
 def prepare_weekly_log_pd(

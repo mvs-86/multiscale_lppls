@@ -13,6 +13,8 @@ Usage:
 
 import argparse
 import os
+import warnings
+warnings.filterwarnings("ignore", category=RuntimeWarning)
 from pathlib import Path
 
 import numpy as np
@@ -55,7 +57,7 @@ def stage_data(args):
     # Weekly gold
     gold_weekly = daily_to_weekly(gold_daily)
     gold_returns = compute_log_returns(gold_weekly)
-    gold_returns.to_parquet(OUTPUT_DIR / "gold_returns_weekly.parquet")
+    gold_returns.to_frame("gold_return").to_parquet(OUTPUT_DIR / "gold_returns_weekly.parquet")
     print(f"  Gold weekly returns: {len(gold_returns)} observations")
 
     # Stock P/D ratios
@@ -109,7 +111,7 @@ def stage_tvpgarch(gold_returns: pd.Series) -> pd.Series:
     y = gold_returns.values
     sigma2, bn = fit_tvpgarch(y, bandwidth=None, n_grid=min(len(y), 200))
     vol_series = pd.Series(sigma2, index=gold_returns.index, name="gold_volatility")
-    vol_series.to_parquet(OUTPUT_DIR / "gold_volatility.parquet")
+    vol_series.to_frame("gold_volatility").to_parquet(OUTPUT_DIR / "gold_volatility.parquet")
     print(f"  Saved gold volatility ({len(vol_series)} obs), bandwidth={bn:.3f}")
     return vol_series
 

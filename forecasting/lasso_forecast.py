@@ -351,6 +351,11 @@ def run_forecasting_experiment(
     rows = []
     for h in horizons:
         results = expanding_window_forecast(y, X, h=h, min_train=min_train)
+
+        if len(results) == 0 or "actual" not in results.columns:
+            rows.append({"h": h, "n_forecasts": 0})
+            continue
+
         actual = results["actual"].values
         ar1_fcst = results["ar1_forecast"].values
 
